@@ -10,6 +10,9 @@ from core.scheduler import start_scheduler
 from core.session_store import save_session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+# httpx logs request URLs at INFO; Telegram URLs embed the bot token. Keep them out of the journal.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 class CallbackHandler(BaseHTTPRequestHandler):
