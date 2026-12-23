@@ -23,3 +23,7 @@ def setup_logging():
 
     root_logger.addHandler(file_handler)
     root_logger.addHandler(console_handler)
+
+    # httpx logs every request URL at INFO; Telegram URLs embed the bot token (/bot<token>/).
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
