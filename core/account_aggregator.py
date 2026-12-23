@@ -289,8 +289,8 @@ class AccountAggregatorNormalizer:
         # Inspect profile / summary / tags
         profile = account.get("Profile") or account.get("profile") or {}
         if isinstance(profile, dict):
-            for field in ("type", "category"):
-                val = str(profile.get(field, "")).upper()
+            for key in ("type", "category"):
+                val = str(profile.get(key, "")).upper()
                 if "EQUITY" in val or "EQUITIES" in val:
                     return FIType.EQUITIES.value
                 if "MUTUAL" in val:
