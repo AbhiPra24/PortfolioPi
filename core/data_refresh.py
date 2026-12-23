@@ -464,7 +464,7 @@ async def run_market_data_refresh(app=None, send_digest=False):
     """Market data refresh: Uses Breeze if session available, fallback to yfinance."""
     from algo.action_classifier import get_stock_action
     from core.breeze_client import BreezeClient, SessionExpiredError
-    from core.providers import BreezeProvider, YFinanceProvider
+    from core.providers import BreezeProvider, ChainedProvider, NseMcpProvider, YFinanceProvider
     from core.session_store import get_session
 
     provider = YFinanceProvider()
@@ -481,6 +481,10 @@ async def run_market_data_refresh(app=None, send_digest=False):
             logger.info("Breeze session expired. Using YFinanceProvider for Market Data Refresh.")
     else:
         logger.info("No Breeze session. Using YFinanceProvider for Market Data Refresh.")
+
+    # Primary source first; NSE MCP only when it returns nothing. Its bars are unadjusted, so a split or
+    # bonus inside a window served by NSE will not match adjusted history already in ohlcv_cache.
+    provider = ChainedProvider(provider, NseMcpProvider())
 
     try:
         async with aiosqlite.connect(settings.db_path) as db:
