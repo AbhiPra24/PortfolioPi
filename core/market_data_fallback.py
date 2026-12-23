@@ -4,8 +4,9 @@
 Waterfall Fallback Architecture:
 Tier 1: ICICI Breeze API (when active session exists - authentic broker tick)
 Tier 2: yfinance (Batch vectorized mode, ~1.2s for 50 tickers - primary EOD & technical fallback)
-Tier 3: nsepython (Live exchange HTTP scrape with cookie warming for intraday market hours)
-Tier 4: jugaad-data (Official EOD NSE Bhavcopy master CSV download - 100% reliable offline batch)
+Tier 3: NSE India official MCP (live quote in market hours, latest EOD close otherwise; core/providers/nse_mcp.py)
+Tier 4: nsepython (Unofficial live exchange HTTP scrape with cookie warming - backup only)
+Tier 5: jugaad-data (Official EOD NSE Bhavcopy master CSV download - 100% reliable offline batch)
 
 Operational Guardrails:
 1. UDiFF & Legacy NSE Bhavcopy format compatibility:
@@ -416,7 +417,10 @@ def fetch_yfinance_quotes(symbols: List[str]) -> Dict[str, float]:
 # ---------------------------------------------------------------------------
 class MarketDataFallback:
     def __init__(self, breeze_client=None):
+        from core.providers.nse_mcp import NseMcpProvider
+
         self.breeze = breeze_client
+        self.nse_mcp = NseMcpProvider()
         BHAVCOPY_DIR.mkdir(parents=True, exist_ok=True)
 
     def set_breeze_client(self, client):
@@ -451,7 +455,15 @@ class MarketDataFallback:
         except Exception as e:
             logger.debug(f"yfinance failed for {yf_symbol}: {e}")
 
-        # 3. nsepython (Live Exchange Scrape)
+        # 3. NSE India official MCP (live quote in market hours, EOD close off-hours; failures return None)
+        try:
+            price = self.nse_mcp.get_price(ticker)
+            if price and price > 0:
+                return price, "NSE_MCP"
+        except Exception as e:
+            logger.debug(f"NSE MCP price failed for {nse_symbol}: {e}")
+
+        # 4. nsepython (Live Exchange Scrape, unofficial backup)
         try:
             from nsepython import nse_quote_ltp
 
@@ -461,7 +473,7 @@ class MarketDataFallback:
         except Exception as e:
             logger.debug(f"nsepython failed for {nse_symbol}: {e}")
 
-        # 4. jugaad-data (Latest Cached Bhavcopy)
+        # 5. jugaad-data (Latest Cached Bhavcopy)
         try:
             val = self._get_price_from_latest_bhavcopy(nse_symbol)
             if val and val > 0:
